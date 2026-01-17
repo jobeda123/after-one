@@ -1,0 +1,20 @@
+{
+  "scripts": {
+    "setup": "npm install && cp .env.example .env",
+    "dev": "concurrently \"npm run dev:next\" \"npm run dev:server\" \"npm run dev:worker\"",
+    "dev:next": "next dev",
+    "dev:server": "nodemon --watch server --exec ts-node --project tsconfig.server.json server/index.ts",
+    "dev:worker": "nodemon --watch server/worker --exec ts-node --project tsconfig.server.json server/worker/index.ts",
+    "build": "npm run build:next && npm run build:server",
+    "build:next": "next build",
+    "build:server": "tsc --project tsconfig.server.json",
+    "start": "node dist/server/index.js",
+    "start:worker": "node dist/server/worker/index.js",
+    "start:all": "concurrently \"npm start\" \"npm run start:worker\"",
+    "lint": "next lint",
+    "type-check": "tsc --noEmit",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down",
+    "docker:logs": "docker-compose logs -f"
+  }
+}

@@ -1,0 +1,97 @@
+version: '3.8'
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:7
+    container_name: content-generator-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: content-generator
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - content-generator-network
+
+  # Redis Cache & Queue
+  redis:
+    image: redis:7-alpine
+    container_name: content-generator-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - content-generator-network
+
+  # Backend API
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: content-generator-backend
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - NODE_ENV=production
+      - PORT=5000
+      - MONGODB_URI=mongodb+srv://jobedanur265_db_user:nQuxy0gVzqbnqorx@cluster0.lftiv6y.mongodb.net/?appName=Cluster0
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - JWT_SECRET=${JWT_SECRET}
+      - GEMINI_API_KEY=AIzaSyDLGerptBxabecyFix7x1Oa_Q0OcZE-Td8
+      - NEXT_PUBLIC_API_URL=http://localhost:5000
+    depends_on:
+      - mongodb
+      - redis
+    networks:
+      - content-generator-network
+
+  # Worker Process
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    container_name: content-generator-worker
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - MONGODB_URI=mongodb+srv://jobedanur265_db_user:nQuxy0gVzqbnqorx@cluster0.lftiv6y.mongodb.net/?appName=Cluster0
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - GEMINI_API_KEY=AIzaSyDLGerptBxabecyFix7x1Oa_Q0OcZE-Td8
+    depends_on:
+      - mongodb
+      - redis
+      - backend
+    networks:
+      - content-generator-network
+
+  # Frontend (Optional - for production with Docker)
+  # Uncomment if you want to run frontend in Docker
+  # frontend:
+  #   build:
+  #     context: .
+  #     dockerfile: Dockerfile.frontend
+  #   container_name: content-generator-frontend
+  #   restart: unless-stopped
+  #   ports:
+  #     - "3000:3000"
+  #   environment:
+  #     - NEXT_PUBLIC_API_URL=http://localhost:5000
+  #   depends_on:
+  #     - backend
+  #   networks:
+  #     - content-generator-network
+
+networks:
+  content-generator-network:
+    driver: bridge
+
+volumes:
+  mongodb_data:
+  redis_data:
