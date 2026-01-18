@@ -2,6 +2,8 @@ import { Router, Response } from 'express';
 import { authenticate, AuthRequest } from '../middleware/auth.middleware';
 import Content from '../models/Content.model';
 import contentQueue from '../config/queue.config';
+import { analyzeSentiment } from '../services/sentiment.service';
+import nlp from 'compromise';
 
 const router = Router();
 
@@ -36,7 +38,7 @@ router.post('/generate', authenticate, async (req: AuthRequest, res: Response) =
       status: 'pending',
     });
 
-    // Add job to queue with 1-minute delay
+    // Add job to queue with 1-minute delay (as per requirements)
     const job = await contentQueue.add(
       {
         contentId: content._id.toString(),
@@ -46,7 +48,7 @@ router.post('/generate', authenticate, async (req: AuthRequest, res: Response) =
         title,
       },
       {
-        delay: 60000, // 1 minute delay as required
+        delay: 60000, // 60 seconds (1 minute) delay as per project requirements
         jobId: content._id.toString(),
       }
     );
@@ -62,7 +64,7 @@ router.post('/generate', authenticate, async (req: AuthRequest, res: Response) =
       data: {
         jobId: job.id,
         contentId: content._id,
-        estimatedDelay: '60 seconds',
+        estimatedDelay: '1 minute',
         status: 'queued',
       },
     });
@@ -280,6 +282,131 @@ router.delete('/:id', authenticate, async (req: AuthRequest, res: Response) => {
     res.status(500).json({
       success: false,
       message: 'Failed to delete content',
+      error: error.message,
+    });
+  }
+});
+
+// Sentiment analysis endpoint
+router.post('/:id/sentiment', authenticate, async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { text } = req.body; // Optional: analyze custom text (feedback)
+    const userId = req.userId;
+
+    const content = await Content.findOne({ _id: id, userId });
+
+    if (!content) {
+      return res.status(404).json({
+        success: false,
+        message: 'Content not found',
+      });
+    }
+
+    // If custom text is provided, analyze that instead
+    const textToAnalyze = text || content.content;
+
+    if (!textToAnalyze) {
+      return res.status(400).json({
+        success: false,
+        message: 'No text available for sentiment analysis',
+      });
+    }
+
+    const sentimentResult = analyzeSentiment(textToAnalyze);
+
+    res.json({
+      success: true,
+      message: 'Sentiment analysis completed',
+      data: {
+        contentId: content._id,
+        sentiment: sentimentResult,
+        analyzedText: text ? 'feedback' : 'content',
+      },
+    });
+  } catch (error: any) {
+    res.status(500).json({
+      success: false,
+      message: 'Failed to analyze sentiment',
+      error: error.message,
+    });
+  }
+});
+
+// Predictive search endpoint (autocomplete)
+router.get('/search/predictive', authenticate, async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.userId;
+    const { q = '', limit = 5 } = req.query;
+    const searchQuery = String(q).toLowerCase().trim();
+
+    if (searchQuery.length < 2) {
+      return res.json({
+        success: true,
+        data: {
+          suggestions: [],
+          count: 0,
+        },
+      });
+    }
+
+    // Find contents matching the search query
+    const contents = await Content.find({
+      userId,
+      status: 'completed',
+      $or: [
+        { title: { $regex: searchQuery, $options: 'i' } },
+        { content: { $regex: searchQuery, $options: 'i' } },
+        { prompt: { $regex: searchQuery, $options: 'i' } },
+      ],
+    })
+      .select('title contentType prompt createdAt')
+      .sort({ createdAt: -1 })
+      .limit(Number(limit));
+
+    // Extract keywords using NLP for better suggestions
+    const allTitles = await Content.find({ userId, status: 'completed' })
+      .select('title')
+      .limit(50);
+
+    const titleText = allTitles.map(c => c.title).join(' ');
+    const doc = nlp(titleText);
+    const keywords = doc
+      .nouns()
+      .out('array')
+      .filter((word: string) => 
+        word.toLowerCase().includes(searchQuery) && word.length > 2
+      )
+      .slice(0, Number(limit));
+
+    const suggestions = [
+      ...contents.map(c => ({
+        type: 'content',
+        id: c._id,
+        text: c.title,
+        contentType: c.contentType,
+        match: 'title',
+      })),
+      ...keywords.map((keyword: string) => ({
+        type: 'keyword',
+        text: keyword,
+        match: 'keyword',
+      })),
+    ].slice(0, Number(limit));
+
+    res.json({
+      success: true,
+      data: {
+        query: searchQuery,
+        suggestions,
+        count: suggestions.length,
+      },
+    });
+  } catch (error: any) {
+    console.error('Predictive search error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to perform predictive search',
       error: error.message,
     });
   }

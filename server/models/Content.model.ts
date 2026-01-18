@@ -57,7 +57,8 @@ const ContentSchema: Schema = new Schema(
   }
 );
 
+
 ContentSchema.index({ userId: 1, createdAt: -1 });
-ContentSchema.index({ jobId: 1 });
+
 
 export default mongoose.model<IContent>('Content', ContentSchema);

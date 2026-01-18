@@ -1,16 +1,31 @@
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
+import { Server as SocketIOServer } from 'socket.io';
+import { createServer } from 'http';
 import { contentQueue } from '../config/queue.config';
 import Content from '../models/Content.model';
-import { generateAIContent, generateMockContent } from '../services/ai.service';
-import { io } from '../index';
+import { generateGroqContent, generateGroqMockContent } from '../services/groq.service';
 
 dotenv.config();
+
+
+const httpServer = createServer();
+const io = new SocketIOServer(httpServer, {
+  cors: {
+    origin: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000',
+    credentials: true,
+  },
+});
+
+// Start Socket.IO server for worker
+httpServer.listen(5001, () => {
+  console.log('📡 Worker Socket.IO server running on port 5001');
+});
 
 // MongoDB Connection
 const connectDB = async () => {
   try {
-    const mongoURI = process.env.MONGODB_URI || 'mongodb+srv://jobedanur265_db_user:nQuxy0gVzqbnqorx@cluster0.lftiv6y.mongodb.net/?appName=Cluster0';
+    const mongoURI = process.env.MONGODB_URI || '';
     await mongoose.connect(mongoURI);
     console.log('✅ Worker: MongoDB Connected');
   } catch (error) {
@@ -23,7 +38,7 @@ const connectDB = async () => {
 contentQueue.process(async (job) => {
   console.log(`🔄 Processing job ${job.id}...`);
 
-  const { contentId, userId, prompt, contentType, title } = job.data;
+  const { contentId, userId, prompt, contentType } = job.data;
 
   try {
     // Update status to processing
@@ -39,19 +54,26 @@ contentQueue.process(async (job) => {
       message: 'Generating content...',
     });
 
-    // Generate AI content
+    // Generate AI content with multiple fallbacks
     let generatedContent: string;
+    let generationMethod = 'unknown';
     
     try {
-      generatedContent = await generateAIContent({ prompt, contentType });
-    } catch (error: any) {
-      console.warn('⚠️  AI generation failed, using mock content:', error.message);
-      // Fallback to mock content if API key is not configured
-      generatedContent = generateMockContent(prompt, contentType);
+      console.log('🚀 Attempting Groq generation...');
+      generatedContent = await generateGroqContent({ prompt, contentType });
+      generationMethod = 'Groq';
+      console.log(`✅ Generated via ${generationMethod}`);
+    } catch (groqError: any) {
+      console.warn('⚠️  Groq failed:', groqError.message);
+      
+      console.log('⚠️  All AI services failed, using enhanced demo content');
+      generatedContent = generateGroqMockContent(prompt, contentType);
+      generationMethod = 'MockContent';
+      console.log(`✅ Generated via ${generationMethod}`);
     }
 
     // Update content in database
-    const updatedContent = await Content.findByIdAndUpdate(
+    await Content.findByIdAndUpdate(
       contentId,
       {
         content: generatedContent,

@@ -13,7 +13,7 @@ export const APP_CONFIG = {
     name: 'AfterOne',
     tagline: 'AI-Powered Content Generation Platform',
     description: 'Generate high-quality content with advanced AI technology',
-    favicon: '/images/after-one-logo-transparent.png',
+    favicon: '/images/after-one-logo.png',
     logo: '/images/after-one-logo.png',
   },
 

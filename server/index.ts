@@ -30,6 +30,22 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
+// Trust proxy for rate limiting behind Docker/Nginx
+app.set('trust proxy', 1);
+
+// Rate limiting
+import rateLimit from 'express-rate-limit';
+const apiLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000, // 1 minute
+  max: 100, // Limit each IP to 100 requests per windowMs
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { status: 'error', message: 'Too many requests, please try again later.' }
+});
+
+// Apply to all API routes
+app.use('/api', apiLimiter);
+
 // Make io accessible to routes
 app.set('io', io);
 
@@ -54,7 +70,7 @@ app.get('/api/health', (req: Request, res: Response) => {
 // MongoDB Connection
 const connectDB = async () => {
   try {
-    const mongoURI = process.env.MONGODB_URI || 'mongodb+srv://jobedanur265_db_user:nQuxy0gVzqbnqorx@cluster0.lftiv6y.mongodb.net/?appName=Cluster0';
+    const mongoURI = process.env.MONGO_URI || '';
     await mongoose.connect(mongoURI);
     console.log('✅ MongoDB Connected Successfully');
   } catch (error) {
