@@ -13,7 +13,7 @@ export default function ContentHeaderAction({
   handleSave,
   handleDelete,
   loading,
-  handleCancel
+  handleCancel,
 }: {
   currentContent: { status: string; contentType: string; title: string };
   isEditing: boolean;

@@ -69,7 +69,7 @@ export default function DashboardPage() {
     }
   };
 
-  const getStatusColor = (status: string) => {
+  const getStatusColor = (status: string): "danger" | "default" | "success" | "warning" | "info" => {
     switch (status) {
       case "pending":
         return "warning";

@@ -4,13 +4,15 @@ interface CardProps {
   className?: string;
   hover?: boolean;
   padding?: 'none' | 'sm' | 'md' | 'lg';
+  style?: React.CSSProperties;
 }
 
 export const Card: React.FC<CardProps> = ({
   children,
   className = '',
   hover = false,
-  padding = 'md'
+  padding = 'md',
+  style
 }) => {
   const paddingStyles = {
     none: '',
@@ -24,6 +26,7 @@ export const Card: React.FC<CardProps> = ({
       className={`bg-white rounded-2xl border border-gray-200 shadow-sm ${
         hover ? 'hover:shadow-xl hover:border-blue-200 transition-all duration-300 cursor-pointer' : ''
       } ${paddingStyles[padding]} ${className}`}
+      style={style}
     >
       {children}
     </div>

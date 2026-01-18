@@ -10,7 +10,7 @@ type ContentDetailCardProps = {
   content: any;
   index: number;
   router: any;
-  getStatusColor: (status: string) => string;
+  getStatusColor: (status: string) => "danger" | "default" | "success" | "warning" | "info";
   getContentTypeLabel: (contentType: string) => string;
   handleDelete: (id: string) => void;
 };

@@ -154,8 +154,6 @@ export default function ContentDetailPage() {
             handleSave={handleSave}
             loading={loading}
             currentContent={currentContent}
-            setEditedContent={setEditedContent}
-            editedContent={editedContent}
             handleCancel={handleCancel}
           />
         </div>

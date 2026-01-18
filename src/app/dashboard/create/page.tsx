@@ -18,7 +18,11 @@ export default function CreateContentPage() {
   const { loading } = useAppSelector((state) => state.content);
   const { user } = useAppSelector((state) => state.auth);
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    title: string;
+    prompt: string;
+    contentType: 'blog' | 'product' | 'social' | 'other';
+  }>({
     title: "",
     prompt: "",
     contentType: "blog",
@@ -43,7 +47,7 @@ export default function CreateContentPage() {
           setIsGenerating(false);
           setCountdown(0);
         } else if (data.type === "status") {
-          toast.info(data.message);
+          toast(data.message);
         }
       });
 
@@ -65,9 +69,10 @@ export default function CreateContentPage() {
       HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
     >,
   ) => {
+    const { name, value } = e.target;
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value,
+      [name]: name === 'contentType' ? value as 'blog' | 'product' | 'social' | 'other' : value,
     });
   };
 

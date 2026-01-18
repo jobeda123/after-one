@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { login, clearError } from "@/store/authSlice";
-import { Button, Input, Card, CardContent, CardHeader } from "@/components/ui";
+import { Button, Input, Card, CardContent } from "@/components/ui";
 import { APP_CONFIG } from "@/config/app.config";
 import toast from "react-hot-toast";
 import AnimatedBackground from "@/components/shared/AnimatedBackground";
