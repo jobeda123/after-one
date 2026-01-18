@@ -12,11 +12,13 @@ const loadToken = (): string | null => {
   return null;
 };
 
+const token = loadToken();
+
 const initialState: AuthState = {
   user: null,
-  token: loadToken(),
+  token: token,
   isAuthenticated: false,
-  loading: false,
+  loading: token ? true : false, // Set loading true if token exists (will be checked by AuthProvider)
   error: null,
 };
 

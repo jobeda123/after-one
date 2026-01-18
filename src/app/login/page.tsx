@@ -153,7 +153,7 @@ export default function LoginPage() {
               </Button>
             </form>
 
-            <FormDivider type="login"/>
+            <FormDivider type="login" />
 
             <Link href="/register">
               <Button variant="outline" fullWidth>
@@ -164,7 +164,9 @@ export default function LoginPage() {
         </Card>
       </div>
 
-      <Footer />
+      <div className="absolute bottom-8 w-full">
+        <Footer />
+      </div>
     </div>
   );
 }

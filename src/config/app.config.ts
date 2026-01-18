@@ -17,6 +17,12 @@ export const APP_CONFIG = {
     logo: '/images/after-one-logo.png',
   },
 
+  copyright:{
+    name:"Jobeda Nur",
+    year: new Date().getFullYear(),
+    link: "https://jobeda-nur-akhi.vercel.app/"
+  },
+
   // ============================================
   // THEME COLORS (Tailwind CSS classes)
   // ============================================

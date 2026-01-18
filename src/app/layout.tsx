@@ -1,9 +1,12 @@
 'use client';
 
-import { Provider } from 'react-redux';
+import { Provider as ReduxProvider } from 'react-redux';
 import { store } from '@/store';
 import { Toaster } from 'react-hot-toast';
+import { APP_CONFIG } from '@/config/app.config';
+import AuthProvider from '@/components/providers/AuthProvider';
 import '@/styles/globals.css';
+
 
 export default function RootLayout({
   children,
@@ -12,9 +15,23 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
+      <head>
+        <title>{APP_CONFIG.seo.title}</title>
+        <meta name="description" content={APP_CONFIG.seo.description} />
+        <meta name="keywords" content={APP_CONFIG.seo.keywords} />
+        <meta name="author" content={APP_CONFIG.seo.author} />
+        <meta property="og:title" content={APP_CONFIG.seo.title} />
+        <meta property="og:description" content={APP_CONFIG.seo.description} />
+        <meta property="og:image" content={APP_CONFIG.seo.ogImage} />
+        <link rel="icon" href={APP_CONFIG.branding.favicon} />
+      </head>
+      
       <body>
-        <Provider store={store}>
-          {children}
+        <ReduxProvider store={store}>
+          <AuthProvider>
+            {children}
+          </AuthProvider>
+          
           <Toaster
             position="top-right"
             toastOptions={{
@@ -39,7 +56,7 @@ export default function RootLayout({
               },
             }}
           />
-        </Provider>
+        </ReduxProvider>
       </body>
     </html>
   );

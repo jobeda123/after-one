@@ -1,35 +1,37 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { register, clearError } from '@/store/authSlice';
-import { Button, Input, Card, CardContent } from '@/components/ui';
-import { APP_CONFIG } from '@/config/app.config';
-import toast from 'react-hot-toast';
-import AnimatedBackground from '@/components/shared/AnimatedBackground';
-import Footer from '@/components/shared/Footer';
-import TitleHeader from '@/components/shared/TitleHeader';
-import FormDivider from '@/components/shared/FormDivider';
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { register, clearError } from "@/store/authSlice";
+import { Button, Input, Card, CardContent } from "@/components/ui";
+import { APP_CONFIG } from "@/config/app.config";
+import toast from "react-hot-toast";
+import AnimatedBackground from "@/components/shared/AnimatedBackground";
+import Footer from "@/components/shared/Footer";
+import TitleHeader from "@/components/shared/TitleHeader";
+import FormDivider from "@/components/shared/FormDivider";
 
 export default function RegisterPage() {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const { loading, error, isAuthenticated } = useAppSelector((state) => state.auth);
+  const { loading, error, isAuthenticated } = useAppSelector(
+    (state) => state.auth,
+  );
 
   const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
+    name: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
   });
 
   const [errors, setErrors] = useState({
-    name: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
+    name: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
   });
 
   const [passwordStrength, setPasswordStrength] = useState(0);
@@ -37,7 +39,7 @@ export default function RegisterPage() {
   // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated) {
-      router.push('/dashboard');
+      router.push("/dashboard");
     }
   }, [isAuthenticated, router]);
 
@@ -48,7 +50,7 @@ export default function RegisterPage() {
     }
   }, [error, dispatch]);
 
-  const checkPasswordStrength = (text:string) =>{
+  const checkPasswordStrength = (text: string) => {
     let strength = 0;
     if (text.length >= 6) strength++;
     if (text.length >= 10) strength++;
@@ -56,7 +58,7 @@ export default function RegisterPage() {
     if (/\d/.test(text)) strength++;
     if (/[^a-zA-Z\d]/.test(text)) strength++;
     return strength;
-  }
+  };
 
   useEffect(() => {
     const password = formData.password;
@@ -65,35 +67,43 @@ export default function RegisterPage() {
   }, [formData.password]);
 
   const validateForm = () => {
-    const newErrors = { name: '', email: '', password: '', confirmPassword: '' };
+    const newErrors = {
+      name: "",
+      email: "",
+      password: "",
+      confirmPassword: "",
+    };
     let isValid = true;
 
     if (!formData.name) {
-      newErrors.name = 'Name is required';
+      newErrors.name = "Name is required";
       isValid = false;
     }
 
     if (!formData.email) {
-      newErrors.email = 'Email is required';
+      newErrors.email = "Email is required";
       isValid = false;
     } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = 'Email is invalid';
+      newErrors.email = "Email is invalid";
       isValid = false;
     }
 
     if (!formData.password) {
-      newErrors.password = 'Password is required';
+      newErrors.password = "Password is required";
       isValid = false;
-    } else if (formData.password.length < APP_CONFIG.settings.validation.minPasswordLength) {
+    } else if (
+      formData.password.length <
+      APP_CONFIG.settings.validation.minPasswordLength
+    ) {
       newErrors.password = `Password must be at least ${APP_CONFIG.settings.validation.minPasswordLength} characters`;
       isValid = false;
     }
 
     if (!formData.confirmPassword) {
-      newErrors.confirmPassword = 'Please confirm your password';
+      newErrors.confirmPassword = "Please confirm your password";
       isValid = false;
     } else if (formData.password !== formData.confirmPassword) {
-      newErrors.confirmPassword = 'Passwords do not match';
+      newErrors.confirmPassword = "Passwords do not match";
       isValid = false;
     }
 
@@ -109,7 +119,7 @@ export default function RegisterPage() {
     if (errors[e.target.name as keyof typeof errors]) {
       setErrors({
         ...errors,
-        [e.target.name]: '',
+        [e.target.name]: "",
       });
     }
   };
@@ -122,32 +132,33 @@ export default function RegisterPage() {
     }
 
     try {
-      await dispatch(register({
-        name: formData.name,
-        email: formData.email,
-        password: formData.password,
-      })).unwrap();
-      toast.success('Registration successful!');
-      router.push('/dashboard');
-    } catch (err: any) {
-    }
+      await dispatch(
+        register({
+          name: formData.name,
+          email: formData.email,
+          password: formData.password,
+        }),
+      ).unwrap();
+      toast.success("Registration successful!");
+      router.push("/dashboard");
+    } catch (err: any) {}
   };
 
   const getStrengthColor = () => {
-    if (passwordStrength <= 1) return 'bg-red-500';
-    if (passwordStrength <= 2) return 'bg-orange-500';
-    if (passwordStrength <= 3) return 'bg-yellow-500';
-    if (passwordStrength <= 4) return 'bg-blue-500';
-    return 'bg-green-500';
+    if (passwordStrength <= 1) return "bg-red-500";
+    if (passwordStrength <= 2) return "bg-orange-500";
+    if (passwordStrength <= 3) return "bg-yellow-500";
+    if (passwordStrength <= 4) return "bg-blue-500";
+    return "bg-green-500";
   };
 
   const getStrengthText = () => {
-    if (passwordStrength === 0) return '';
-    if (passwordStrength <= 1) return 'Weak';
-    if (passwordStrength <= 2) return 'Fair';
-    if (passwordStrength <= 3) return 'Good';
-    if (passwordStrength <= 4) return 'Strong';
-    return 'Very Strong';
+    if (passwordStrength === 0) return "";
+    if (passwordStrength <= 1) return "Weak";
+    if (passwordStrength <= 2) return "Fair";
+    if (passwordStrength <= 3) return "Good";
+    if (passwordStrength <= 4) return "Strong";
+    return "Very Strong";
   };
 
   return (
@@ -155,7 +166,7 @@ export default function RegisterPage() {
       <AnimatedBackground />
 
       <div className="max-w-md w-full relative z-10">
-        <TitleHeader type='register' />
+        <TitleHeader type="register" />
 
         <Card>
           <CardContent>
@@ -243,13 +254,16 @@ export default function RegisterPage() {
                         <div
                           key={i}
                           className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
-                            i < passwordStrength ? getStrengthColor() : 'bg-gray-200'
+                            i < passwordStrength
+                              ? getStrengthColor()
+                              : "bg-gray-200"
                           }`}
                         />
                       ))}
                     </div>
                     <p className="text-xs text-gray-600">
-                      Password strength: <span className="font-semibold">{getStrengthText()}</span>
+                      Password strength:{" "}
+                      <span className="font-semibold">{getStrengthText()}</span>
                     </p>
                   </div>
                 )}
@@ -285,7 +299,7 @@ export default function RegisterPage() {
               </Button>
             </form>
 
-            <FormDivider type='register'/>
+            <FormDivider type="register" />
 
             <Link href="/login">
               <Button variant="outline" fullWidth>
@@ -296,8 +310,9 @@ export default function RegisterPage() {
         </Card>
       </div>
 
-      <Footer />
+      <div className="absolute bottom-2 w-full">
+        <Footer />
+      </div>
     </div>
   );
 }
-
