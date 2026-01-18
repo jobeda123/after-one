@@ -1,10 +1,36 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import { useRouter, useParams } from 'next/navigation';
-import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { fetchContent, updateContent, clearCurrentContent } from '@/store/contentSlice';
-import toast from 'react-hot-toast';
+import { useEffect, useState } from "react";
+import { useRouter, useParams } from "next/navigation";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import {
+  fetchContent,
+  updateContent,
+  deleteContent,
+} from "@/store/contentSlice";
+import toast from "react-hot-toast";
+import { Button, Card, Badge, Spinner, ThinnerLoadingScreen } from "@/components/ui";
+import axios from "axios";
+import LeftArrowIcon from "@/components/icons/LeftArrowIcon";
+import Link from "next/link";
+import PromptCard from "@/components/pages/content/PromptCard";
+import ContentResponseCard from "@/components/pages/content/ContentResponseCard";
+import SentimentAnalysisCard from "@/components/pages/content/SentimentAnalysisCard";
+import MetaDataCard from "@/components/pages/content/MetaDataCard";
+import ContentHeaderAction from "@/components/pages/content/ContentHeaderAction";
+import EmptyContentDetail from "@/components/pages/content/EmptyContentDetail";
+
+interface SentimentResult {
+  label: string;
+  score: number;
+  confidence: number;
+  details: {
+    positiveWords: string[];
+    negativeWords: string[];
+    totalWords: number;
+    subjectivity: number;
+  };
+}
 
 export default function ContentDetailPage() {
   const router = useRouter();
@@ -13,230 +39,147 @@ export default function ContentDetailPage() {
   const { currentContent, loading } = useAppSelector((state) => state.content);
 
   const [isEditing, setIsEditing] = useState(false);
-  const [editData, setEditData] = useState({
-    title: '',
-    content: '',
-  });
+  const [editedTitle, setEditedTitle] = useState("");
+  const [editedContent, setEditedContent] = useState("");
+  const [sentiment, setSentiment] = useState<SentimentResult | null>(null);
+  const [analyzingSentiment, setAnalyzingSentiment] = useState(false);
 
   useEffect(() => {
-    const id = params?.id as string;
-    if (id) {
-      dispatch(fetchContent(id));
+    if (params.id) {
+      dispatch(fetchContent(params.id as string));
     }
-
-    return () => {
-      dispatch(clearCurrentContent());
-    };
-  }, [params, dispatch]);
+  }, [params.id, dispatch]);
 
   useEffect(() => {
     if (currentContent) {
-      setEditData({
-        title: currentContent.title,
-        content: currentContent.content,
-      });
+      setEditedTitle(currentContent.title);
+      setEditedContent(currentContent.content || "");
     }
   }, [currentContent]);
 
-  const handleEdit = () => {
-    setIsEditing(true);
+  const analyzeSentiment = async () => {
+    if (!currentContent?._id || !currentContent.content) return;
+
+    try {
+      setAnalyzingSentiment(true);
+      const token = localStorage.getItem("token");
+      const response = await axios.post(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/content/${currentContent._id}/sentiment`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      setSentiment(response.data.data.sentiment);
+      toast.success("Sentiment analysis complete!");
+    } catch (error: any) {
+      toast.error(
+        error.response?.data?.message || "Failed to analyze sentiment",
+      );
+    } finally {
+      setAnalyzingSentiment(false);
+    }
   };
 
   const handleSave = async () => {
-    if (!currentContent) return;
+    if (!currentContent?._id) return;
 
     try {
       await dispatch(
         updateContent({
           id: currentContent._id,
-          data: editData,
-        })
+          data: {
+            title: editedTitle,
+            content: editedContent,
+          },
+        }),
       ).unwrap();
-      toast.success('Content updated successfully');
+
+      toast.success("Content updated successfully!");
       setIsEditing(false);
-    } catch (error) {
-      toast.error('Failed to update content');
+    } catch (error: any) {
+      toast.error(error.message || "Failed to update content");
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!currentContent?._id) return;
+
+    if (confirm("Are you sure you want to delete this content?")) {
+      try {
+        await dispatch(deleteContent(currentContent._id)).unwrap();
+        toast.success("Content deleted successfully!");
+        router.push("/dashboard");
+      } catch (error: any) {
+        toast.error(error.message || "Failed to delete content");
+      }
     }
   };
 
   const handleCancel = () => {
-    if (currentContent) {
-      setEditData({
-        title: currentContent.title,
-        content: currentContent.content,
-      });
-    }
+    if (!currentContent) return;
+
     setIsEditing(false);
+    setEditedTitle(currentContent.title);
+    setEditedContent(currentContent.content || "");
   };
 
-  const getStatusBadgeClass = (status: string) => {
-    switch (status) {
-      case 'pending':
-        return 'badge badge-pending';
-      case 'processing':
-        return 'badge badge-processing';
-      case 'completed':
-        return 'badge badge-completed';
-      case 'failed':
-        return 'badge badge-failed';
-      default:
-        return 'badge';
-    }
-  };
-
-  const getContentTypeLabel = (type: string) => {
-    const labels: { [key: string]: string } = {
-      blog: 'Blog Post',
-      product: 'Product Description',
-      social: 'Social Media',
-      other: 'Other',
-    };
-    return labels[type] || type;
-  };
-
-  if (loading || !currentContent) {
+  if (loading && !currentContent) {
     return (
-      <div className="flex justify-center items-center min-h-96">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100">
+        <ThinnerLoadingScreen  message="Loading Content"/>
       </div>
     );
   }
 
+  if (!currentContent) {
+    return <EmptyContentDetail />;
+  }
+
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex justify-between items-start">
-        <div>
-          <button
-            onClick={() => router.push('/dashboard')}
-            className="text-primary-600 hover:text-primary-700 mb-2 flex items-center gap-1"
-          >
-            ← Back to Dashboard
-          </button>
-          <div className="flex items-center gap-2 mb-2">
-            <span className={getStatusBadgeClass(currentContent.status)}>
-              {currentContent.status}
-            </span>
-            <span className="badge bg-gray-100 text-gray-700">
-              {getContentTypeLabel(currentContent.contentType)}
-            </span>
-          </div>
+    <div className="min-h-screen">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="mb-8 animate-fadeInDown">
+          <Link href="/dashboard">
+            <Button variant="text">
+              <LeftArrowIcon />
+              Back to Dashboard
+            </Button>
+          </Link>
+          <ContentHeaderAction
+            handleDelete={handleDelete}
+            isEditing={isEditing}
+            setIsEditing={setIsEditing}
+            editedTitle={editedTitle}
+            setEditedTitle={setEditedTitle}
+            handleSave={handleSave}
+            loading={loading}
+            currentContent={currentContent}
+            setEditedContent={setEditedContent}
+            editedContent={editedContent}
+            handleCancel={handleCancel}
+          />
         </div>
-        <div className="flex gap-2">
-          {!isEditing ? (
-            <button onClick={handleEdit} className="btn btn-primary">
-              Edit
-            </button>
-          ) : (
-            <>
-              <button onClick={handleCancel} className="btn btn-secondary">
-                Cancel
-              </button>
-              <button onClick={handleSave} className="btn btn-primary">
-                Save
-              </button>
-            </>
-          )}
-        </div>
-      </div>
 
-      {/* Content Card */}
-      <div className="card">
-        <div className="space-y-6">
-          {/* Title */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Title
-            </label>
-            {isEditing ? (
-              <input
-                type="text"
-                value={editData.title}
-                onChange={(e) => setEditData({ ...editData, title: e.target.value })}
-                className="input"
-              />
-            ) : (
-              <h1 className="text-3xl font-bold text-gray-900">
-                {currentContent.title}
-              </h1>
-            )}
-          </div>
+        <MetaDataCard currentContent={currentContent} />
 
-          {/* Metadata */}
-          <div className="grid grid-cols-2 gap-4 p-4 bg-gray-50 rounded-lg">
-            <div>
-              <p className="text-sm text-gray-600">Created At</p>
-              <p className="text-sm font-medium text-gray-900">
-                {new Date(currentContent.createdAt).toLocaleString()}
-              </p>
-            </div>
-            <div>
-              <p className="text-sm text-gray-600">Last Updated</p>
-              <p className="text-sm font-medium text-gray-900">
-                {new Date(currentContent.updatedAt).toLocaleString()}
-              </p>
-            </div>
-            {currentContent.jobId && (
-              <div className="col-span-2">
-                <p className="text-sm text-gray-600">Job ID</p>
-                <p className="text-xs font-mono text-gray-700">
-                  {currentContent.jobId}
-                </p>
-              </div>
-            )}
-          </div>
+        <PromptCard prompt={currentContent.prompt} />
 
-          {/* Prompt */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Original Prompt
-            </label>
-            <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
-              <p className="text-gray-800">{currentContent.prompt}</p>
-            </div>
-          </div>
+        <ContentResponseCard
+          isEditing={isEditing}
+          currentContent={currentContent}
+          editedContent={editedContent}
+          setEditedContent={setEditedContent}
+          router={router}
+        />
 
-          {/* Content */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Generated Content
-            </label>
-            {currentContent.status === 'pending' || currentContent.status === 'processing' ? (
-              <div className="p-8 bg-yellow-50 rounded-lg border border-yellow-200 text-center">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-yellow-600 mx-auto mb-4"></div>
-                <p className="text-yellow-800 font-medium">
-                  Content is being generated...
-                </p>
-                <p className="text-yellow-600 text-sm mt-1">
-                  This usually takes about 60 seconds
-                </p>
-              </div>
-            ) : currentContent.status === 'failed' ? (
-              <div className="p-8 bg-red-50 rounded-lg border border-red-200 text-center">
-                <p className="text-red-800 font-medium">
-                  Content generation failed
-                </p>
-                {currentContent.error && (
-                  <p className="text-red-600 text-sm mt-1">
-                    {currentContent.error}
-                  </p>
-                )}
-              </div>
-            ) : isEditing ? (
-              <textarea
-                value={editData.content}
-                onChange={(e) => setEditData({ ...editData, content: e.target.value })}
-                className="input min-h-96 font-mono text-sm"
-              />
-            ) : (
-              <div className="p-6 bg-white rounded-lg border border-gray-300">
-                <pre className="whitespace-pre-wrap font-sans text-gray-800">
-                  {currentContent.content}
-                </pre>
-              </div>
-            )}
-          </div>
-        </div>
+        {/* Sentiment Analysis Card */}
+        {currentContent.status === "completed" && currentContent.content && (
+          <SentimentAnalysisCard
+            analyzeSentiment={analyzeSentiment}
+            analyzingSentiment={analyzingSentiment}
+            sentiment={sentiment}
+          />
+        )}
       </div>
     </div>
   );
