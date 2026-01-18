@@ -5,7 +5,13 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { register, clearError } from '@/store/authSlice';
+import { Button, Input, Card, CardContent } from '@/components/ui';
+import { APP_CONFIG } from '@/config/app.config';
 import toast from 'react-hot-toast';
+import AnimatedBackground from '@/components/shared/AnimatedBackground';
+import Footer from '@/components/shared/Footer';
+import TitleHeader from '@/components/shared/TitleHeader';
+import FormDivider from '@/components/shared/FormDivider';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -19,6 +25,16 @@ export default function RegisterPage() {
     confirmPassword: '',
   });
 
+  const [errors, setErrors] = useState({
+    name: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+  });
+
+  const [passwordStrength, setPasswordStrength] = useState(0);
+
+  // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated) {
       router.push('/dashboard');
@@ -32,28 +48,76 @@ export default function RegisterPage() {
     }
   }, [error, dispatch]);
 
+  const checkPasswordStrength = (text:string) =>{
+    let strength = 0;
+    if (text.length >= 6) strength++;
+    if (text.length >= 10) strength++;
+    if (/[a-z]/.test(text) && /[A-Z]/.test(text)) strength++;
+    if (/\d/.test(text)) strength++;
+    if (/[^a-zA-Z\d]/.test(text)) strength++;
+    return strength;
+  }
+
+  useEffect(() => {
+    const password = formData.password;
+    const strength = checkPasswordStrength(password);
+    setPasswordStrength(strength);
+  }, [formData.password]);
+
+  const validateForm = () => {
+    const newErrors = { name: '', email: '', password: '', confirmPassword: '' };
+    let isValid = true;
+
+    if (!formData.name) {
+      newErrors.name = 'Name is required';
+      isValid = false;
+    }
+
+    if (!formData.email) {
+      newErrors.email = 'Email is required';
+      isValid = false;
+    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
+      newErrors.email = 'Email is invalid';
+      isValid = false;
+    }
+
+    if (!formData.password) {
+      newErrors.password = 'Password is required';
+      isValid = false;
+    } else if (formData.password.length < APP_CONFIG.settings.validation.minPasswordLength) {
+      newErrors.password = `Password must be at least ${APP_CONFIG.settings.validation.minPasswordLength} characters`;
+      isValid = false;
+    }
+
+    if (!formData.confirmPassword) {
+      newErrors.confirmPassword = 'Please confirm your password';
+      isValid = false;
+    } else if (formData.password !== formData.confirmPassword) {
+      newErrors.confirmPassword = 'Passwords do not match';
+      isValid = false;
+    }
+
+    setErrors(newErrors);
+    return isValid;
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({
       ...formData,
       [e.target.name]: e.target.value,
     });
+    if (errors[e.target.name as keyof typeof errors]) {
+      setErrors({
+        ...errors,
+        [e.target.name]: '',
+      });
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!formData.name || !formData.email || !formData.password || !formData.confirmPassword) {
-      toast.error('Please fill in all fields');
-      return;
-    }
-
-    if (formData.password.length < 6) {
-      toast.error('Password must be at least 6 characters');
-      return;
-    }
-
-    if (formData.password !== formData.confirmPassword) {
-      toast.error('Passwords do not match');
+    if (!validateForm()) {
       return;
     }
 
@@ -66,115 +130,174 @@ export default function RegisterPage() {
       toast.success('Registration successful!');
       router.push('/dashboard');
     } catch (err: any) {
-      // Error handled by useEffect
     }
   };
 
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-50 to-primary-100 px-4">
-      <div className="max-w-md w-full">
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-primary-900 mb-2">
-            AI Content Generator
-          </h1>
-          <p className="text-gray-600">Create your account</p>
-        </div>
+  const getStrengthColor = () => {
+    if (passwordStrength <= 1) return 'bg-red-500';
+    if (passwordStrength <= 2) return 'bg-orange-500';
+    if (passwordStrength <= 3) return 'bg-yellow-500';
+    if (passwordStrength <= 4) return 'bg-blue-500';
+    return 'bg-green-500';
+  };
 
-        <div className="card">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
-                Full Name
-              </label>
-              <input
+  const getStrengthText = () => {
+    if (passwordStrength === 0) return '';
+    if (passwordStrength <= 1) return 'Weak';
+    if (passwordStrength <= 2) return 'Fair';
+    if (passwordStrength <= 3) return 'Good';
+    if (passwordStrength <= 4) return 'Strong';
+    return 'Very Strong';
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-cyan-50 to-sky-50 px-4">
+      <AnimatedBackground />
+
+      <div className="max-w-md w-full relative z-10">
+        <TitleHeader type='register' />
+
+        <Card>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <Input
                 type="text"
-                id="name"
-                name="name"
+                label="Full Name"
+                placeholder="John Doe"
                 value={formData.name}
                 onChange={handleChange}
-                className="input"
-                placeholder="John Doe"
-                required
+                name="name"
+                error={errors.name}
+                leftIcon={
+                  <svg
+                    className="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                    />
+                  </svg>
+                }
               />
-            </div>
 
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
-                Email
-              </label>
-              <input
+              <Input
                 type="email"
-                id="email"
-                name="email"
+                label="Email Address"
+                placeholder="you@example.com"
                 value={formData.email}
                 onChange={handleChange}
-                className="input"
-                placeholder="you@example.com"
-                required
+                name="email"
+                error={errors.email}
+                leftIcon={
+                  <svg
+                    className="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+                    />
+                  </svg>
+                }
               />
-            </div>
 
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
-                Password
-              </label>
-              <input
+              <div>
+                <Input
+                  type="password"
+                  label="Password"
+                  placeholder="••••••••"
+                  value={formData.password}
+                  onChange={handleChange}
+                  name="password"
+                  error={errors.password}
+                  leftIcon={
+                    <svg
+                      className="w-5 h-5"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                      />
+                    </svg>
+                  }
+                />
+                {/* Password Strength Indicator */}
+                {formData.password && (
+                  <div className="mt-2">
+                    <div className="flex gap-1 mb-1">
+                      {[...Array(5)].map((_, i) => (
+                        <div
+                          key={i}
+                          className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
+                            i < passwordStrength ? getStrengthColor() : 'bg-gray-200'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <p className="text-xs text-gray-600">
+                      Password strength: <span className="font-semibold">{getStrengthText()}</span>
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <Input
                 type="password"
-                id="password"
-                name="password"
-                value={formData.password}
-                onChange={handleChange}
-                className="input"
+                label="Confirm Password"
                 placeholder="••••••••"
-                required
-              />
-            </div>
-
-            <div>
-              <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-1">
-                Confirm Password
-              </label>
-              <input
-                type="password"
-                id="confirmPassword"
-                name="confirmPassword"
                 value={formData.confirmPassword}
                 onChange={handleChange}
-                className="input"
-                placeholder="••••••••"
-                required
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn btn-primary w-full"
-            >
-              {loading ? (
-                <span className="flex items-center justify-center">
-                  <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                name="confirmPassword"
+                error={errors.confirmPassword}
+                leftIcon={
+                  <svg
+                    className="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                    />
                   </svg>
-                  Creating account...
-                </span>
-              ) : (
-                'Sign Up'
-              )}
-            </button>
-          </form>
+                }
+              />
 
-          <div className="mt-6 text-center">
-            <p className="text-sm text-gray-600">
-              Already have an account?{' '}
-              <Link href="/login" className="text-primary-600 hover:text-primary-700 font-medium">
-                Sign in
-              </Link>
-            </p>
-          </div>
-        </div>
+              <Button type="submit" fullWidth isLoading={loading} size="lg">
+                {APP_CONFIG.content.register.submitButton}
+              </Button>
+            </form>
+
+            <FormDivider type='register'/>
+
+            <Link href="/login">
+              <Button variant="outline" fullWidth>
+                Sign in here
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
       </div>
+
+      <Footer />
     </div>
   );
 }
+
