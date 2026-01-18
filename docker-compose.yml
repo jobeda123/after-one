@@ -39,12 +39,12 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=5000
-      - MONGODB_URI=mongodb+srv://jobedanur265_db_user:nQuxy0gVzqbnqorx@cluster0.lftiv6y.mongodb.net/?appName=Cluster0
+      - MONGODB_URI=${MONGODB_URI}
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - JWT_SECRET=${JWT_SECRET}
-      - GEMINI_API_KEY=AIzaSyDLGerptBxabecyFix7x1Oa_Q0OcZE-Td8
-      - NEXT_PUBLIC_API_URL=http://localhost:5000
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
     depends_on:
       - mongodb
       - redis
@@ -60,10 +60,10 @@ services:
     restart: unless-stopped
     environment:
       - NODE_ENV=production
-      - MONGODB_URI=mongodb+srv://jobedanur265_db_user:nQuxy0gVzqbnqorx@cluster0.lftiv6y.mongodb.net/?appName=Cluster0
+      - MONGODB_URI=${MONGODB_URI}
       - REDIS_HOST=redis
       - REDIS_PORT=6379
-      - GEMINI_API_KEY=AIzaSyDLGerptBxabecyFix7x1Oa_Q0OcZE-Td8
+      - GROQ_API_KEY=${GROQ_API_KEY}
     depends_on:
       - mongodb
       - redis
@@ -71,22 +71,21 @@ services:
     networks:
       - content-generator-network
 
-  # Frontend (Optional - for production with Docker)
-  # Uncomment if you want to run frontend in Docker
-  # frontend:
-  #   build:
-  #     context: .
-  #     dockerfile: Dockerfile.frontend
-  #   container_name: content-generator-frontend
-  #   restart: unless-stopped
-  #   ports:
-  #     - "3000:3000"
-  #   environment:
-  #     - NEXT_PUBLIC_API_URL=http://localhost:5000
-  #   depends_on:
-  #     - backend
-  #   networks:
-  #     - content-generator-network
+  # Frontend
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: content-generator-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+    depends_on:
+      - backend
+    networks:
+      - content-generator-network
 
 networks:
   content-generator-network:

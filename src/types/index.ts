@@ -1,5 +1,6 @@
 export interface User {
   id: string;
+  _id?: string; // MongoDB _id field
   name: string;
   email: string;
 }

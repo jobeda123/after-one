@@ -1,25 +1,25 @@
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
-import { Server as SocketIOServer } from 'socket.io';
-import { createServer } from 'http';
 import { contentQueue } from '../config/queue.config';
 import Content from '../models/Content.model';
+import { io as ioClient } from 'socket.io-client';
 import { generateGroqContent, generateGroqMockContent } from '../services/groq.service';
 
 dotenv.config();
 
-
-const httpServer = createServer();
-const io = new SocketIOServer(httpServer, {
-  cors: {
-    origin: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000',
-    credentials: true,
-  },
+// Initialize Socket.io client to communicate with the main backend
+const backendUrl = process.env.BACKEND_URL || 'http://backend:5000';
+const workerSocket = ioClient(backendUrl, {
+  transports: ['websocket'],
+  reconnection: true,
 });
 
-// Start Socket.IO server for worker
-httpServer.listen(5001, () => {
-  console.log('📡 Worker Socket.IO server running on port 5001');
+workerSocket.on('connect', () => {
+  console.log('🔌 Connected to Backend Socket.io server');
+});
+
+workerSocket.on('connect_error', (err) => {
+  console.error('❌ Connection error to Backend Socket.io:', err.message);
 });
 
 // MongoDB Connection
@@ -46,12 +46,15 @@ contentQueue.process(async (job) => {
       status: 'processing',
     });
 
-    // Emit status update via Socket.IO
-    io.emit(`content:${userId}`, {
-      type: 'status',
-      contentId,
-      status: 'processing',
-      message: 'Generating content...',
+    // Send status update to Backend via Socket.io
+    workerSocket.emit('worker_update', {
+      event: `content:${userId}`,
+      payload: {
+        type: 'status',
+        contentId,
+        status: 'processing',
+        message: 'Generating content...',
+      }
     });
 
     // Generate AI content with multiple fallbacks
@@ -82,13 +85,16 @@ contentQueue.process(async (job) => {
       { new: true }
     );
 
-    // Emit completion via Socket.IO
-    io.emit(`content:${userId}`, {
-      type: 'completed',
-      contentId,
-      status: 'completed',
-      content: generatedContent,
-      message: 'Content generated successfully!',
+    // Send completion update to Backend via Socket.io
+    workerSocket.emit('worker_update', {
+      event: `content:${userId}`,
+      payload: {
+        type: 'completed',
+        contentId,
+        status: 'completed',
+        content: generatedContent,
+        message: 'Content generated successfully!',
+      }
     });
 
     console.log(`✅ Job ${job.id} completed successfully`);
@@ -107,13 +113,16 @@ contentQueue.process(async (job) => {
       error: error.message,
     });
 
-    // Emit error via Socket.IO
-    io.emit(`content:${userId}`, {
-      type: 'error',
-      contentId,
-      status: 'failed',
-      error: error.message,
-      message: 'Content generation failed',
+    // Send error update to Backend via Socket.io
+    workerSocket.emit('worker_update', {
+      event: `content:${userId}`,
+      payload: {
+        type: 'error',
+        contentId,
+        status: 'failed',
+        error: error.message,
+        message: 'Content generation failed',
+      }
     });
 
     throw error;

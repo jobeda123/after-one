@@ -56,6 +56,13 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     console.log('Client disconnected:', socket.id);
   });
+
+  // Listener for updates from the Worker (acting as a Socket.io client)
+  socket.on('worker_update', (data) => {
+    const { event, payload } = data;
+    io.emit(event, payload);
+    console.log(`✉️  Forwarded event ${event} from Worker to Frontend`);
+  });
 });
 
 // Routes
@@ -70,7 +77,7 @@ app.get('/api/health', (req: Request, res: Response) => {
 // MongoDB Connection
 const connectDB = async () => {
   try {
-    const mongoURI = process.env.MONGO_URI || '';
+    const mongoURI = process.env.MONGODB_URI || '';
     await mongoose.connect(mongoURI);
     console.log('✅ MongoDB Connected Successfully');
   } catch (error) {

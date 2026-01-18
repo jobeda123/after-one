@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { generateContent } from "@/store/contentSlice";
+import { generateContent, checkJobStatus } from "@/store/contentSlice";
 import { initSocket } from "@/lib/socket";
 import toast from "react-hot-toast";
 import { Button, Card, Input, Select, Textarea } from "@/components/ui";
@@ -33,10 +33,40 @@ export default function CreateContentPage() {
   const [jobId, setJobId] = useState<string | null>(null);
 
   useEffect(() => {
+    let interval: NodeJS.Timeout;
+
+    if (isGenerating && jobId) {
+      interval = setInterval(async () => {
+        try {
+          const result = await dispatch(checkJobStatus(jobId)).unwrap();
+          
+          if (result.status === "completed") {
+            toast.success("Content generated successfully!");
+            setIsGenerating(false);
+            setCountdown(0);
+            router.push(`/dashboard/content/${result.contentId}`);
+          } else if (result.status === "failed") {
+            toast.error(result.error || "Generation failed");
+            setIsGenerating(false);
+            setCountdown(0);
+          }
+          // If pending/processing, continue polling
+        } catch (error) {
+          console.error("Polling error:", error);
+        }
+      }, 3000); // Poll every 3 seconds
+    }
+
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isGenerating, jobId, dispatch, router]);
+
+  useEffect(() => {
     if (user) {
       const socket = initSocket();
 
-      socket.on(`content:${user?._id}`, (data: any) => {
+      socket.on(`content:${user?.id}`, (data: any) => {
         if (data.type === "completed") {
           toast.success("Content generated successfully!");
           setIsGenerating(false);
@@ -52,7 +82,7 @@ export default function CreateContentPage() {
       });
 
       return () => {
-        socket.off(`content:${user?._id}`);
+        socket.off(`content:${user?.id}`);
       };
     }
   }, [user, router]);
